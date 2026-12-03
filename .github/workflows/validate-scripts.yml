@@ -1,0 +1,32 @@
+name: Validate Scripts
+
+# Runs Validate-Scripts.ps1 on every push/PR that touches a .ps1 file.
+# Catches: PowerShell syntax errors (via full AST parse) AND orphaned phase
+# files -- .ps1 files sitting in a phases/ directory that are no longer (or
+# not yet) dot-sourced by any entry point. See Validate-Scripts.ps1's orphan
+# detection block for why this matters for this specific repo.
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '**/*.ps1'
+  pull_request:
+    paths:
+      - '**/*.ps1'
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run script validator
+        shell: pwsh
+        run: |
+          Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process -Force
+          .\Validate-Scripts.ps1 -Verbose
+          exit $LASTEXITCODE

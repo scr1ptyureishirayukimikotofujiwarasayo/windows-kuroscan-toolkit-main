@@ -1,0 +1,24 @@
+{
+  "_comment": "ISO Customization Toolkit — Headless Recipe Example",
+  "_usage": "Run: .\\isoToolkit.ps1 -Recipe .\\example-recipe.json",
+
+  "source": {
+    "isoPath": "C:\\ISOs\\Win11_24H2.iso",
+    "edition": "Windows 11 Pro",
+    "outputName": "Win11Custom"
+  },
+
+  "operations": [
+    { "type": "removeAppX", "packages": ["Microsoft.BingWeather", "Microsoft.BingNews", "Microsoft.XboxApp", "Microsoft.SkypeApp", "Microsoft.ZuneMusic", "Microsoft.ZuneVideo"] },
+    { "type": "removePackagePreset", "name": "packages-bloat-free" },
+    { "type": "configureServices", "presets": ["Gaming", "Privacy"] },
+    { "type": "applyTweaks", "names": ["DisableTelemetry", "ShowFileExtensions", "ShowHiddenFiles", "DisableCortana", "EnableGameMode", "DisableBackgroundApps", "DisableLockScreen", "ClassicContextMenu"] },
+    { "type": "disableTasks", "names": ["Microsoft Compatibility Appraiser", "ProgramDataUpdater", "Consolidator", "QueueReporting", "DmClient"] },
+    { "type": "autounattend", "account": "User", "password": "", "computer": "CustomPC", "unattended": true },
+    { "type": "integrateUpdates", "path": "C:\\Updates\\Win11_24H2" },
+    { "type": "integrateDrivers", "path": "C:\\Drivers\\NVMe_USB3" },
+    { "type": "postSetup", "script": "C:\\Scripts\\cleanup.cmd", "mode": "SetupComplete" },
+    { "type": "save" },
+    { "type": "build" }
+  ]
+}

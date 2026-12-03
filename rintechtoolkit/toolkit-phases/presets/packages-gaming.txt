@@ -1,0 +1,21 @@
+# Component Packages Gaming Preset
+# Heavy component removal for minimal gaming ISO.
+# One package name substring per line. Partial match is sufficient.
+# Lines starting with # are ignored.
+Microsoft-Windows-InternetExplorer-Optional-Package
+Microsoft-Windows-MediaPlayer-Package
+Microsoft-Windows-QuickAssist-Package
+Microsoft-Windows-ContactSupport-Package
+Microsoft-Windows-OneDrive-Setup-Package
+Microsoft-Windows-Printing-XPSServices-Package
+Microsoft-Windows-Wallpaper-Content-Extended-Package
+Microsoft-Windows-RetailDemo-OfflineContent-Content-Package
+Microsoft-Windows-StepsRecorder-Package
+Microsoft-Windows-TabletPCMath-Package
+Microsoft-Windows-WordPad-Package
+Microsoft-Windows-PowerShell-ISE-Package
+Microsoft-Windows-Holographic-Desktop-Package
+Microsoft-Windows-Hello-Face-Package
+Microsoft-Windows-SenseClient-Package
+Microsoft-Windows-ContentDeliveryManager-Package
+Microsoft-Windows-ParentalControls-Package

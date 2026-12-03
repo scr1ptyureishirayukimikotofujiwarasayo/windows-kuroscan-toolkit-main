@@ -1,0 +1,13 @@
+{
+  "name": "Windows 7 Aero",
+  "description": "Windows 7 Aero Glass visual style with Superbar taskbar, Aero Peek, Aero Snap, and Win7-era aesthetics. Place your Windows 7 assets in this folder to complete the pack.",
+  "instructions": [
+    "Place wallpaper as: wallpaper.jpg or any .jpg/.png",
+    "Place lockscreen as: lockscreen.jpg",
+    "Place .theme file (Windows 7 Aero visual style)",
+    "Place sounds in sounds/ folder (Win7 sound scheme .wav)",
+    "Place cursors in cursors/ folder (Win7 Aero .cur cursors)",
+    "Place modified DLLs in dlls/ folder",
+    "Place fonts in fonts/ folder"
+  ]
+}

@@ -1,0 +1,31 @@
+name: Add release assets
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  add-script-to-release:
+    runs-on: windows-latest
+    
+    permissions:
+      contents: write
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        
+      - name: Package toolkit for release
+        shell: pwsh
+        run: |
+          Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process -Force
+          & ".\.github\workflows\doRelease.ps1"
+
+      - name: Upload toolkit archive
+        shell: pwsh
+        run: |
+          gh release upload "$env:TAG" ./WindowsISOToolkit.zip --clobber
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}

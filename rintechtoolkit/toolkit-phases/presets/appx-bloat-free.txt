@@ -1,0 +1,46 @@
+# AppX Bloat-Free Preset
+# Safe to remove on all Windows 10/11 editions.
+# One package name per line. Lines starting with # are ignored.
+Microsoft.BingWeather
+Microsoft.BingNews
+Microsoft.GamingApp
+Microsoft.GetHelp
+Microsoft.Getstarted
+Microsoft.MicrosoftOfficeHub
+Microsoft.MicrosoftSolitaireCollection
+Microsoft.MixedReality.Portal
+Microsoft.MSPaint
+Microsoft.Office.OneNote
+Microsoft.OneConnect
+Microsoft.People
+Microsoft.Print3D
+Microsoft.SkypeApp
+Microsoft.Microsoft3DViewer
+Microsoft.Wallet
+Microsoft.WebMediaExtensions
+Microsoft.WebpImageExtension
+Microsoft.WindowsAlarms
+Microsoft.WindowsCamera
+Microsoft.WindowsCommunicationsApps
+Microsoft.WindowsFeedbackHub
+Microsoft.WindowsMaps
+Microsoft.WindowsSoundRecorder
+Microsoft.Xbox.TCUI
+Microsoft.XboxApp
+Microsoft.XboxGameCallableUI
+Microsoft.XboxGamingOverlay
+Microsoft.XboxIdentityProvider
+Microsoft.XboxSpeechToTextOverlay
+Microsoft.YourPhone
+Microsoft.ZuneMusic
+Microsoft.ZuneVideo
+Microsoft.Todos
+Microsoft.Whiteboard
+Microsoft.MicrosoftStickyNotes
+Clipchamp.Clipchamp
+Microsoft.Windows.DevHome
+Microsoft.OutlookForWindows
+Microsoft.PowerAutomateDesktop
+Microsoft.WindowsTerminal
+MicrosoftCorporationII.QuickAssist
+Microsoft.MicrosoftFamily

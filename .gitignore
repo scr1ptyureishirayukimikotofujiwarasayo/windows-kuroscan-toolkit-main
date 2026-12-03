@@ -1,0 +1,55 @@
+# === Windows ISO Modder Toolkit ===
+
+# --- Build artifacts / generated ISOs ---
+*.iso
+*.iso.bak
+*.wim.bak
+
+# --- Logs and error reports ---
+logs/
+*.log
+crash.log
+PowerShell_transcript*.txt
+toolkit_log.txt
+ErrorLogs/
+*.errorlog
+
+# --- Temporary runtime directories ---
+ISOBackup/
+WIDTemp/
+Work/
+WorkV2/
+ADKDownload/
+rink_*/
+oscdimg_download/
+
+# --- Extracted/generated runtime dirs ---
+tools/oscdimg/
+isodebloater-phases/features/
+
+# --- Checkpoint files ---
+.checkpoint.json
+
+# --- Editor / IDE files ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+Thumbs.db
+Desktop.ini
+
+# --- OS files ---
+.DS_Store
+ehthumbs.db
+Thumbs.db
+
+# --- Registry backups ---
+*.reg
+
+# --- Temp files ---
+*.tmp
+*.bak
+
+# --- Package files ---
+*.nupkg

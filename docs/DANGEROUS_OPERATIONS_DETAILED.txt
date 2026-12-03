@@ -1,0 +1,476 @@
+================================================================================
+DANGEROUS OPERATIONS - LINE-BY-LINE BREAKDOWN
+================================================================================
+Script: isoDebloaterScript.ps1
+Analysis: Critical operations that could damage ISOs
+
+================================================================================
+SECTION 1: CRITICAL APPX REMOVALS
+================================================================================
+
+DANGEROUS OPERATION #1 - WINDOWS SEARCH REMOVAL
+Location: Lines 1612 (Ultra Micro Mode)
+---
+Code:
+    if ($DoUltraMicroMode) {
+        $appxPatternsToRemove += @(
+            "Microsoft.Windows.Search*",      ← LINE 1612: BREAKS FILE SEARCH
+            ...
+        )
+    }
+
+What Gets Removed:
+  • Microsoft.Windows.Search (AppX package)
+  • Search functionality from Start Menu
+  • File Explorer search bar
+  • Settings search
+  • Cortana (Win11)
+
+Post-Install Symptom: Users click Start Menu search → nothing happens
+Severity: CRITICAL - BREAKS CORE FUNCTIONALITY
+Needed Fix: Remove or add warning gate before removal
+
+---
+
+DANGEROUS OPERATION #2 - WEBVIEW2 REMOVAL (WIN10 ONLY)
+Location: Lines 1843-1869
+---
+Code:
+    if ($buildNumber -lt 22000) {
+        Get-WindowsCapability -Path $installMountDir | Where-Object { $_.Name -like "Edge.Webview2.Platform*" } |
+            ForEach-Object { Invoke-DismFailsafe {Remove-WindowsCapability -Path $installMountDir -Name $_.Name} 
+                             {dism /image:$installMountDir /Remove-Capability /CapabilityName:$($_.Name)} }
+    }
+
+Why This Is Dangerous:
+  • WebView2 is NOT in boot.wim (WinPE-related), it's in install.wim
+  • WebView2 is used by 100+ modern applications:
+    - Microsoft Office 365 (Word, Excel, Outlook, PowerPoint, Access)
+    - Teams Desktop Client  
+    - VS Code
+    - Discord
+    - Slack
+    - Telegram
+    - Any Electron-based app
+    - Store packaged apps
+    - Many enterprise applications
+
+Post-Install Symptom:
+  User installs Office → "app won't launch"
+  User installs Teams → "app won't launch"
+  User installs VS Code → "app won't launch"
+  No error message, apps just won't run
+
+Severity: CRITICAL - BREAKS MAJOR APPLICATIONS
+Win10 vs Win11: Win11 has protection (OOBE depends on it), Win10 is vulnerable
+Needed Fix: Skip WebView2 removal for ALL Windows versions OR add mandatory warning
+
+---
+
+DANGEROUS OPERATION #3 - PRINT/FAX/SCAN REMOVAL IN MICRO MODE
+Location: Lines 1588 (Micro Mode additions) and 1598 (Ultra Micro verification)
+---
+Code:
+    if ($DoMicroMode) {
+        $capabilitiesToRemove += @(
+            ...
+            "Print.Fax.Scan*",           ← LINE 1588: AUTO-ADDED IN MICRO MODE
+            ...
+        )
+    }
+
+Contradiction in Script: Line 1552 says:
+    # "Print.Fax.Scan*",                    # Must stay in sync with Print-Fax-Scan-Feature commented below
+
+BUT it's NOT commented out in Micro Mode! Conflicting logic.
+
+What Gets Broken:
+  • All printers stop working
+  • Scanners can't connect
+  • Fax sending/receiving broken
+  • Any app trying to print → "No printer found error"
+  • Users have NO way to know why
+
+Severity: CRITICAL - BREAKS FUNDAMENTAL I/O
+Auto-Enabled: NO USER PROMPT - happens automatically with Micro Mode
+Needed Fix: Either:
+  Option A: Remove "Print.Fax.Scan*" from Micro Mode additions
+  Option B: Add explicit warning when Micro Mode is enabled
+
+---
+
+DANGEROUS OPERATION #4 - COMPLETE ONEDRIVE REMOVAL
+Location: Lines 1783-1806
+---
+Code:
+    if ($DoOnedriveRemove) {
+        Write-Host ("`n[INFO] Removing OneDrive...") -ForegroundColor Cyan
+        ...
+        # Remove OneDrive WinSxS components
+        Get-ChildItem "$installMountDir\Windows\WinSxS\*onedrive*" -Directory -ErrorAction SilentlyContinue | 
+            ForEach-Object { Set-OwnAndRemove -Path $_.FullName } 2>&1 | Write-Log
+        ...
+        Write-Host ("[OK] OneDrive Removed") -ForegroundColor Green
+    }
+
+Impact: MEDIUM (OneDrive explicitly offered as removal option)
+Users who disable: Know what they're removing
+Severity: MEDIUM - but user is aware
+
+---
+
+DANGEROUS OPERATION #5 - AI COMPONENTS REMOVAL
+Location: Lines 1956-2008 (Copilot, Recall, etc.)
+---
+Code:
+    if ($DoAIRemove) {
+        # Remove AI Packages
+        $AIpatterns = @(
+            "Microsoft.Windows.Copilot*",
+            "Microsoft.Copilot*",
+            "MicrosoftWindows.Client.AIX*",
+            ...
+        )
+
+Specifics:
+  • Targets AI packages correctly
+  • Doesn't break system
+  • User understands removal
+  
+Severity: LOW - user is aware and these are optional
+
+
+================================================================================
+SECTION 2: CAPABILITIES & WINDOWS PACKAGES REMOVAL
+================================================================================
+
+DANGEROUS OPERATION #6 - VBSCRIPT REMOVAL IN MICRO MODE (Line 1568)
+Location: Line 1568 (Micro Mode additions)
+---
+Code:
+    if ($DoMicroMode) {
+        $windowsPackagesToRemove += @(
+            ...
+            "Microsoft-Windows-VBSCRIPT*",        ← LINE 1568
+            ...
+        )
+    }
+
+Main List version (Line 1536): COMMENTED OUT with reason:
+    # "Microsoft-Windows-VBSCRIPT*",                   # CAUTION: Breaks enterprise apps, printer drivers, legacy installers
+
+BUT in Micro Mode (Line 1568): ADDED without comment/warning!
+
+What Breaks:
+  • Printer driver installation (many use VBScript)
+  • Enterprise software (many legacy/line-of-business apps use VBScript)
+  • System administration scripts
+  • Some Windows components
+
+Severity: MEDIUM-HIGH - breaks printer drivers especially
+Auto-Enabled: YES - no user warning in Micro Mode
+Needed Fix: Add warning or remove from Micro Mode additions
+
+---
+
+DANGEROUS OPERATION #7 - LEGACY 32-BIT SUPPORT REMOVAL (Line 1569)
+Location: Line 1569 (Micro Mode additions)
+---
+Code:
+    if ($DoMicroMode) {
+        $windowsPackagesToRemove += @(
+            ...
+            "Microsoft-Windows-Legacy-Components-OC-WOW64-Package*",  ← LINE 1569
+            ...
+        )
+    }
+
+Main List version (Line 1537): COMMENTED OUT with reason:
+    # "Microsoft-Windows-Legacy-Components-OC-WOW64-Package*",  # CAUTION: Breaks 32-bit app compatibility
+
+BUT in Micro Mode: ADDED automatically!
+
+What Breaks:
+  • ALL 32-bit applications won't run
+  • Includes legacy software, older installers, etc.
+  • Windows 32-bit subsystem completely disabled
+
+Impact: Users cannot run ANY 32-bit software
+Severity: CRITICAL for users with legacy software
+Auto-Enabled: YES - auto-activated with Micro Mode
+Needed Fix: Add mandatory warning
+
+---
+
+DANGEROUS OPERATION #8 - HELLO FACE REMOVAL (Line 1553)
+Location: Line 1553 (Micro Mode additions)
+---
+Code:
+    if ($DoMicroMode) {
+        $capabilitiesToRemove += @(
+            "Hello.Face*",                   ← LINE 1553
+            ...
+        )
+    }
+
+Main List version (Line 1498): COMMENTED OUT with warning:
+    # "Hello.Face*",         # CAUTION: Removing breaks biometric (face) login; 
+                              # can crash login UI with IR hardware
+
+BUT in Micro Mode: ADDED automatically!
+
+Specific Risk:
+  • Breaks face recognition login
+  • Can CRASH login UI on systems with IR camera hardware
+  • System may become unbootable if login crashes
+
+Severity: MEDIUM-HIGH - potential for unbootable system
+Auto-Enabled: YES in Micro Mode
+Needed Fix: Keep commented out or add warning/confirmation
+
+---
+
+DANGEROUS OPERATION #9 - ONESYNC REMOVAL (Line 1554)
+Location: Line 1554 (Micro Mode additions)
+---
+Code:
+    if ($DoMicroMode) {
+        $capabilitiesToRemove += @(
+            "OneCoreUAP.OneSync*",          ← LINE 1554
+            ...
+        )
+    }
+
+Main List version (Line 1499): COMMENTED OUT with reason:
+    # "OneCoreUAP.OneSync*",       # CRITICAL: Breaks Mail, Calendar, People sync entirely
+
+BUT in Micro Mode: ADDED!
+
+What Breaks:
+  • Mail app sync
+  • Calendar app sync
+  • People/Contacts app sync
+  • Cloud synchronization
+
+Severity: MEDIUM - affects specific apps only
+Auto-Enabled: YES in Micro Mode
+Needed Fix: Keep commented out
+
+---
+
+DANGEROUS OPERATION #10 - XPSVIEWER REMOVAL (Line 1556)
+What Breaks: XPS document viewing
+Severity: LOW (XPS rarely used)
+
+---
+
+DANGEROUS OPERATION #11 - NOTEPAD REMOVAL (Line 1570)
+What Breaks: System Notepad, .txt default handler
+Severity: MEDIUM (users can reinstall from Store)
+
+================================================================================
+SECTION 3: AGGRESSIVE SYSTEM MODIFICATIONS
+================================================================================
+
+DANGEROUS OPERATION #12 - COMPLETE DEFENDER REMOVAL
+Location: Lines 1308, 2000-2100+
+---
+Code (Prompt prompt):
+    $DoDefenderRemove = Get-ParameterValue -ParameterValue $DefenderRemove -DefaultValue $false 
+        -Question "Remove Windows Defender/Security?" 
+        -Description "AGGRESSIVE: Completely strips Defender - services, files, drivers, WinSxS, Security Center UI, SmartScreen. No recovery."
+
+What Gets Removed:
+  • Windows Defender antivirus
+  • Real-time protection driver
+  • Windows Defender Service
+  • Security Center UI
+  • SmartScreen (phishing protection)
+
+Post-Install Effect:
+  • System has ZERO antivirus
+  • No malware detection
+  • No threat protection
+  • System extremely vulnerable to:
+    - Ransomware
+    - Trojans
+    - Worms
+    - Backdoors
+    - Crypto miners
+
+Security Impact: CRITICAL - System left completely undefended
+Recovery: Difficult - Windows Defender files completely removed from image
+Needed Fix: Add MANDATORY confirmation gate (ask twice)
+
+---
+
+DANGEROUS OPERATION #13 - AGGRESSIVE WINSXS CLEANUP (Lines 2970-3000+)
+Location: Lines 2970 and WinSxS cleanup section
+---
+Code:
+    # Commented: "Aggressive WinSxS stripping"
+    Get-ChildItem -Path "$installMountDir\Windows\WinSxS" -Directory -ErrorAction SilentlyContinue | 
+        Where-Object { ... filter for removable components ... } | 
+        ForEach-Object { Set-OwnAndRemove -Path $_.FullName } | Out-Null
+
+Issue: Direct file deletion from WinSxS WITHOUT:
+  1. Most importantly: Running DISM /Cleanup-Image /StartComponentCleanup FIRST
+  2. Validating manifest file references
+  3. Checking dependency chains
+  4. Verifying CBS consistency AFTER removal
+
+Reference from WinPE_Required_Components.txt (Line 262):
+    "When removing components from install.wim, always run:
+      DISM /Image:<mount> /Cleanup-Image /StartComponentCleanup
+     to safely reduce WinSxS size without breaking manifests."
+
+Current Script: Does NOT do this first!
+
+Post-Install Failure Modes:
+  • "DISM is not installed" error
+  • Windows Update failures
+  • Installation failures
+  • System repair failures (SFC /scannow won't work)
+  • Component corruption detected during boot
+
+Severity: CRITICAL - CBS corruption is difficult to repair
+Protected By: LTSC check (prevents on LTSC editions) - but not sufficient
+Needed Fix: Add DISM cleanup BEFORE aggressive removal:
+    Write-Host "Pre-cleaning WinSxS with DISM..." -ForegroundColor Yellow
+    dism /Image:$installMountDir /Cleanup-Image /StartComponentCleanup /ResetBase 2>&1 | Write-Log
+    Start-Sleep -Seconds 5
+    # THEN do aggressive cleanup
+
+================================================================================
+SECTION 4: SERVICE & REGISTRY MODIFICATIONS
+================================================================================
+
+DANGEROUS OPERATION #14 - MASS SERVICE DISABLING
+Location: Lines 2200+ (Services disable section)
+---
+Impact: If service dependencies are broken, system may fail to boot
+Severity: MEDIUM-HIGH
+Current Status: Script carefully targets only telemetry services (relatively safe)
+
+---
+
+DANGEROUS OPERATION #15 - SCHEDULED TASK CLEANUP
+Location: Lines 2400+ (Task cleanup section)
+---
+Script note: "CAUTION: Can cause boot hangs. Disables 45+ telemetry tasks"
+Impact: Some tasks are required for normal operation
+Severity: MEDIUM
+Current Status: HAS warning, user confirms
+
+================================================================================
+SECTION 5: EDGE REMOVAL RISKS
+================================================================================
+
+DANGEROUS OPERATION #16 - EDGE REGISTRY CLEANUP WITHOUT VALIDATION
+Location: Lines 1856-1877 (Registry modifications section)
+---
+Code:
+    reg load HKLM\zSOFTWARE "$installMountDir\Windows\System32\config\SOFTWARE" 2>&1 | Write-Log
+    ...
+    reg delete "HKLM\zSOFTWARE\Microsoft\EdgeUpdate" /f 2>&1 | Write-Log
+    ...
+    reg unload HKLM\zSOFTWARE 2>&1 | Write-Log
+
+Risk: If registry load/unload fails silently, registry hive left corrupted
+Severity: MEDIUM (mostly handled with error checking added in Fix 9)
+Current Status: Partially protected after fixes
+
+================================================================================
+SECTION 6: CONFLICTING CASCADING OPERATIONS
+================================================================================
+
+DANGEROUS OPERATION #17 - MICRO MODE CASCADE (Lines 1340-1361)
+---
+Code:
+    if ($DoMicroMode) {
+        # Cascades enable ALL aggressive options
+        $DoDefenderRemove = $true
+        $DoWinUpdateDisable = $true
+        $DoWinSxSCleanup = $true
+        $DoTaskCleanup = $true
+        $DoMicroMode = $true
+        ... (8 more flags)
+    }
+
+Problem: Enables potentially conflicting operations simultaneously:
+  • DefenderRemove + TaskCleanup (task removal may break Defender cleanup)
+  • WinUpdateDisable + WinSxSCleanup (WinSxS cleanup needs updates)
+  • Multiple aggressive cleanups at once (compound risk)
+
+Severity: HIGH - cascading failures possible
+Current Status: Fix 20 added conflict detection (but only 2 specific conflicts)
+
+---
+
+DANGEROUS OPERATION #18 - AUTOUNATTEND + MICRO MODE CONFLICT
+Location: Lines 1320 (conflict added in Fix 20)
+---
+Auto-correction added: If Micro Mode + Autounattend both enabled:
+    $DoUseAutounattend = $false
+
+Status: PROTECTED by Fix 20 ✓
+
+---
+
+DANGEROUS OPERATION #19 - DEFENDER + WINSXS CONFLICT WARNING (Added in Fix 20)
+Location: Lines 1395-1402
+---
+Code (added):
+    if ($DoWinSxSCleanup -and $DoDefenderRemove) {
+        Write-Host "[CONFLICT] WinSxS Cleanup + Defender removal may cause corruption"
+        Write-ErrorLog -Message "Conflict: WinSxS + Defender" -Level "WARN"
+    }
+
+Status: WARNING ADDED but NOT automatic correction (could still proceed)
+
+================================================================================
+SUMMARY TABLE: DANGEROUS OPERATIONS
+================================================================================
+
+Line | Operation                          | Severity | Protected? | Risk
+-----|---------------------------------------|----------|-----------|----
+1612 | Windows Search removal              | CRITICAL | NO         | ✗
+1843 | WebView2 removal (Win10)            | CRITICAL | PARTIAL    | ✗
+1588 | Print.Fax.Scan auto-removal         | CRITICAL | NO         | ✗
+1308 | Defender complete removal          | CRITICAL | WEAK       | ⚠
+2970 | WinSxS cleanup (no pre-cleanup)     | CRITICAL | WEAK       | ⚠
+1568 | VBScript removal (Micro Mode)       | HIGH     | NO         | ✗
+1569 | Legacy 32-bit removal (Micro Mode)  | HIGH     | NO         | ✗
+1553 | Hello.Face removal (Micro Mode)     | HIGH     | NO         | ✗
+1554 | OneSync removal (Micro Mode)        | MEDIUM   | NO         | ✗
+1556 | XPSViewer removal                   | LOW      | NO         | ✗
+1570 | Notepad removal                     | MEDIUM   | NO         | ✗
+1340 | Micro Mode cascade                  | HIGH     | PARTIAL    | ⚠
+1856 | Edge registry operations            | MEDIUM   | PARTIAL    | ⚠
+-----|---------------------------------------|----------|-----------|----
+Legend: CRITICAL = Breaks core functionality
+        HIGH = Breaks important features
+        MEDIUM = Reduces usability
+        LOW = Cosmetic only
+
+================================================================================
+IMMEDIATE ACTION REQUIRED
+================================================================================
+
+MUST FIX NOW (before production use):
+  1. Line 1612: Remove Microsoft.Windows.Search or add warning
+  2. Line 1843: Protect WebView2 removal on Win10 or skip entirely
+  3. Line 1588: Add warning for Print.Fax.Scan in Micro Mode
+  4. Line 1308: Add double-confirmation for Defender removal
+  5. Line 2970: Add DISM cleanup BEFORE WinSxS removal
+
+SHOULD FIX SOON:
+  6. Line 1568: Add warning for VBScript removal
+  7. Line 1569: Add warning for 32-bit app removal
+  8. Line 1553: Keep Hello.Face commented out
+  9. Line 1554: Keep OneSync commented out
+ 10. Lines 1340-1361: Better conflict detection
+
+================================================================================
+END OF LINE-BY-LINE BREAKDOWN
+================================================================================

@@ -1,0 +1,13 @@
+{
+  "name": "Windows Vista Aero",
+  "description": "Windows Vista Aero glass visual style with transparency effects, Vista-era cursors, sounds, and icons. Place your Vista assets in this folder to complete the pack.",
+  "instructions": [
+    "Place wallpaper as: wallpaper.jpg or any .jpg/.png",
+    "Place lockscreen as: lockscreen.jpg",
+    "Place .theme file (Vista Aero visual style)",
+    "Place sounds in sounds/ folder (Vista sound scheme .wav)",
+    "Place cursors in cursors/ folder (Vista Aero .cur cursors)",
+    "Place modified DLLs in dlls/ folder",
+    "Place fonts in fonts/ folder (Segoe UI for Vista look)"
+  ]
+}

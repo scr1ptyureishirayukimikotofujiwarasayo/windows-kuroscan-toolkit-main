@@ -1,0 +1,155 @@
+==========================================================
+  HOW TO USE THE WINDOWS ISO TOOLKIT
+==========================================================
+
+THREE TOOLS — THREE DIFFERENT JOBS:
+
+  1. isoDebloater.ps1       Strip bloat FROM an ISO before installing
+  2. rintechtoolkit\         Customize/repair an ISO after debloating
+  3. BakuretsuClean\         Debloat an ALREADY INSTALLED Windows system
+
+----------------------------------------------------------
+  QUICK COMPARISON
+----------------------------------------------------------
+                          When to use?              What it does
+  isoDebloater            BEFORE installing Windows    Makes a clean debloated ISO
+  rintechtoolkit          AFTER debloating             Customize, add drivers, repair
+  BakuretsuClean          AFTER installing Windows     Debloats your running PC
+
+----------------------------------------------------------
+  1. ISO DEBLOATER — strip Windows bloat from an ISO
+----------------------------------------------------------
+
+  WHAT: Creates a stripped-down Windows ISO with bloatware removed.
+  You install this debloated ISO like a normal Windows install.
+
+  HOW:
+    Option A (easy): Double-click RunDebloaterSafe.bat
+    Option B:  Open PowerShell as Administrator, run:
+               .\isoDebloater.ps1
+               Select your Windows ISO, answer the prompts.
+
+  TIERS (how aggressive):
+    Safe        — AppX removal only (default / interactive; safe for any edition)
+    Aggressive  — daily-driver strip via CLI flags; keeps Defender, WU,
+                  printing, Bluetooth working
+    Micro       — MAXIMUM stripping with a serviceable OS (disables WU,
+                  deep WinSxS, Micro registry). WinRE is disabled but
+                  Winre.wim is kept, and fonts are kept intact.
+
+  COMMON COMMANDS:
+    .\isoDebloater.ps1 -SafeMode                          (safe, AppX only)
+    .\isoDebloater.ps1 -AppxRemove yes -CapabilitiesRemove yes -OnedriveRemove yes -EDGERemove yes -AIRemove yes -ServicesDisable yes -PerformanceTweaks yes   (aggressive)
+    .\isoDebloater.ps1 -MicroMode yes -OOBEBypass yes     (micro / maximum strip)
+    .\isoDebloater.ps1 -isoPath "C:\Win11.iso" -winEdition "Windows 11 Pro" -outputISO "MyLiteISO" -noPrompt
+
+----------------------------------------------------------
+  2. RINTECHTOOLKIT — customize/repair a debloated ISO
+----------------------------------------------------------
+
+  WHAT: Menu-driven toolkit for adding drivers, integrating updates,
+  setting wallpapers, enabling features, repairing damage, changing
+  the look of Windows, and building the final ISO.
+
+  HOW:
+    .\rintechtoolkit\isoToolkit.ps1
+
+  MENUS:
+    1. Source     — Load your ISO (mounts the WIM automatically)
+    2. Integrate  — Add updates, drivers, .NET, registry files, features
+    3. Remove     — Remove AppX / component packages
+    4. Customize  — Wallpapers, themes, sounds, OEM branding,
+                    browser data import, bundle a browser installer,
+                    system tweaks / services / scheduled tasks,
+                    look swapping + themed editions from a donor ISO,
+                    autounattend.xml generation
+    5. Build ISO  — Commits your changes (auto-save) AND builds the
+                    final bootable ISO in one step (no separate Save menu)
+    6. Tools      — WIM info, repair with donor ISO, restore features,
+                    health check, WinRE recovery, export editions
+    7. Exit       — Warns if an image is still mounted with unsaved changes
+
+  TIP: Run the debloater on your ISO FIRST, then use the toolkit
+       to customize and repair what was stripped.
+
+  TIP: To verify customizations (browser, wallpaper, tweaks), INSTALL
+       the ISO in a VM. They live inside install.wim and only appear
+       after installation — not by just mounting the .iso file.
+
+  CLEANUP: rintechtoolkit has its own cleanup.bat (clears just its
+           logs, mounts, work folders, and oscdimg cache).
+
+----------------------------------------------------------
+  3. BAKURETSUCLEAN — debloat a running Windows system
+----------------------------------------------------------
+
+  WHAT: Removes bloat from your ALREADY INSTALLED Windows.
+  Does NOT touch an ISO — cleans the system you're actively running.
+
+  HOW:
+    Double-click BakuretsuClean\RunDebloater.bat
+    (Must be run as Administrator — it self-elevates)
+
+  PROFILES (how much it removes):
+    Safe        — default; obvious consumer apps + ads/suggestions
+    Balanced    — Safe + telemetry/privacy policies and more apps
+    Aggressive  — Balanced + Xbox, consumer Teams, Copilot/Recall
+                  (read the warnings shown at the prompt)
+
+  START HERE:
+    Preview first (changes nothing, writes no logs):
+      BakuretsuClean\RunDebloater.bat -DryRun
+    Then apply, for example:
+      BakuretsuClean\RunDebloater.bat -Profile Balanced
+
+  WHAT IT DOES:
+    Shows the plan and warnings, asks for confirmation, creates a system
+    restore point, then removes the selected AppX apps, applies privacy
+    policies, and disables telemetry services/tasks. Every change is
+    written to a JSON change log.
+
+  UNDO:
+    BakuretsuClean\RunDebloater.bat -Revert
+    Restores registry values, services, and tasks from the change log.
+    Removed AppX apps usually need to be reinstalled from the Store.
+
+  ONEDRIVE: opt-in only with -RemoveOneDrive. It refuses to run while
+            OneDrive Known Folder Move is active.
+
+----------------------------------------------------------
+  RECOMMENDED WORKFLOW (for making a custom Windows ISO)
+----------------------------------------------------------
+
+  1. isoDebloater.ps1             Strip bloat from stock ISO
+  2. rintechtoolkit\isoToolkit.ps1  Customize the debloated ISO
+  3. Install the ISO                (VM or real hardware)
+  4. (Optional) BakuretsuClean      Extra live debloating
+  5. Cleanup.bat                    Clear all work files
+
+----------------------------------------------------------
+  CLEANUP
+----------------------------------------------------------
+
+  Run Cleanup.bat to wipe ALL work files:
+    - Temp mount directories
+    - Logs and error reports
+    - Backup ISOs
+    - Output ISOs
+    - ADK downloads
+    - DISM scratch files
+
+----------------------------------------------------------
+  REQUIREMENTS
+----------------------------------------------------------
+
+  Windows 10/11 host, 20GB+ free disk space, Administrator
+  (A stock Windows ISO to work with — not included)
+
+----------------------------------------------------------
+  SUPPORT
+----------------------------------------------------------
+
+  Issues:   use this repository's issue tracker (if enabled)
+  Full docs: README.md
+  Fix guide: docs\MAINTENANCE.md
+  AI help:   AGENTS.md

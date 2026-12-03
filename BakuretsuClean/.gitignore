@@ -1,0 +1,23 @@
+# Logs and backups (generated at runtime)
+logs/
+logs/backups/
+*.log
+*.reg
+*.tmp
+
+# PowerShell transcript logs
+PowerShell_transcript*.txt
+
+# Old temp folder (legacy)
+C:\Temp\Windows10Debloater\
+
+# System files
+Thumbs.db
+Desktop.ini
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

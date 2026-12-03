@@ -1,0 +1,13 @@
+{
+  "name": "Example Themed Edition",
+  "description": "TEMPLATE - copy this folder and fill it with your own assets/tools",
+
+  "_notes": "All paths are relative to this pack folder. Anything missing is skipped.",
+
+  "tools": [
+    { "file": "tools/SecureUxTheme.exe", "args": "/install /silent", "desc": "Allow unsigned visual styles" },
+    { "file": "tools/OpenShellSetup.exe", "args": "/qn ADDLOCAL=StartMenu", "desc": "Classic Start menu" }
+  ],
+
+  "firstBootScript": "extra.cmd"
+}

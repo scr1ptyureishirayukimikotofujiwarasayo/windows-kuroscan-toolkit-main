@@ -1,0 +1,16 @@
+# Component Packages Bloat-Free Preset
+# Windows component packages safe to remove via dism /Remove-Package.
+# One package name substring per line. Partial match is sufficient.
+# Lines starting with # are ignored.
+Microsoft-Windows-InternetExplorer-Optional-Package
+Microsoft-Windows-MediaPlayer-Package
+Microsoft-Windows-QuickAssist-Package
+Microsoft-Windows-ContactSupport-Package
+Microsoft-Windows-OneDrive-Setup-Package
+Microsoft-Windows-Printing-XPSServices-Package
+Microsoft-Windows-Wallpaper-Content-Extended-Package
+Microsoft-Windows-RetailDemo-OfflineContent-Content-Package
+Microsoft-Windows-StepsRecorder-Package
+Microsoft-Windows-TabletPCMath-Package
+Microsoft-Windows-WordPad-Package
+Microsoft-Windows-PowerShell-ISE-Package

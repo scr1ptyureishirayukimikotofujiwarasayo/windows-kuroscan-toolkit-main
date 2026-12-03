@@ -1,0 +1,281 @@
+================================================================================
+  WinPE MINIMUM REQUIRED COMPONENTS REFERENCE
+  For use with Windows ISO Debloater / Micro10/11 projects
+  Based on Microsoft ADK documentation (Windows 10/11 WinPE)
+================================================================================
+
+--------------------------------------------------------------------------------
+SECTION 1 — ISO MEDIA STRUCTURE (files outside the WIM)
+--------------------------------------------------------------------------------
+
+These files must exist on the bootable media BEFORE the WIM is even loaded.
+Removing any of these will prevent the ISO from booting at all.
+
+  [Root of media]
+    bootmgr                  — MBR boot manager (BIOS boot)
+    bootmgr.efi              — EFI boot manager (UEFI boot)
+
+  [/boot/]
+    boot.sdi                 — RAM disk boot sector image (required for WinPE ramdisk boot)
+    BCD                      — Boot Configuration Data store (registry hive for boot entries)
+    bootfix.bin              — "Press any key to boot from CD/DVD" prompt (BIOS)
+    bootsect.exe             — (optional, for creating bootable USB; not needed in ISO)
+
+  [/efi/boot/]
+    bootx64.efi              — UEFI bootloader for x64
+    bootia32.efi             — UEFI bootloader for x86 (only needed if supporting 32-bit UEFI)
+    bootaa64.efi             — UEFI bootloader for ARM64 (only if building ARM64 image)
+
+  [/sources/]
+    boot.wim                 — The WinPE image itself (WIM container, index 1 = WinPE,
+                               index 2 = Windows Setup if present)
+
+NOTE: The BCD store must correctly point to:
+  - \sources\boot.wim as the ramdisk source
+  - \boot\boot.sdi as the ramdisk SDI
+  - \windows\system32\boot\winload.efi (UEFI) or winload.exe (BIOS) as the OS loader
+
+--------------------------------------------------------------------------------
+SECTION 2 — CRITICAL FILES INSIDE boot.wim (do NOT remove these)
+--------------------------------------------------------------------------------
+
+These are the kernel-level files inside the WIM image. Removing any of these
+will cause a BSOD, failed boot, or "winload not found" errors.
+
+  BOOT LOADER
+    \Windows\System32\boot\winload.exe       — MBR/BIOS OS loader
+    \Windows\System32\boot\winload.efi       — UEFI OS loader
+    \Windows\System32\boot\memtest.exe       — Memory test (optional but harmless)
+
+  KERNEL AND HAL
+    \Windows\System32\ntoskrnl.exe           — Windows NT kernel (REQUIRED)
+    \Windows\System32\hal.dll                — Hardware Abstraction Layer (REQUIRED)
+    \Windows\System32\kd.dll                 — Kernel debugger support
+    \Windows\System32\kdcom.dll              — COM port kernel debugger
+
+  SESSION MANAGER AND SUBSYSTEMS
+    \Windows\System32\smss.exe               — Session Manager Subsystem (REQUIRED)
+    \Windows\System32\csrss.exe              — Client/Server Runtime Subsystem (REQUIRED)
+    \Windows\System32\wininit.exe            — Windows Initialization process (REQUIRED)
+    \Windows\System32\services.exe           — Service Control Manager (REQUIRED)
+    \Windows\System32\lsass.exe              — Local Security Authority (REQUIRED)
+    \Windows\System32\winlogon.exe           — Winlogon (REQUIRED for user session)
+
+  WinPE SHELL (PE-specific replacements)
+    \Windows\System32\winpeshl.exe           — WinPE shell host (replaces explorer.exe)
+                                               MUST NOT BE REMOVED — controls PE startup
+    \Windows\System32\winpeshl.ini           — Optional; defines apps launched by winpeshl
+
+  COMMAND INTERPRETER
+    \Windows\System32\cmd.exe                — Command Prompt (REQUIRED for PE usefulness)
+    \Windows\System32\wpeutil.exe            — WinPE utility (shutdown/reboot/network init)
+
+  CORE RUNTIME DLLs (partial critical list)
+    \Windows\System32\ntdll.dll              — NT Layer DLL (REQUIRED)
+    \Windows\System32\kernel32.dll           — Win32 kernel base (REQUIRED)
+    \Windows\System32\kernelbase.dll         — KernelBase (REQUIRED)
+    \Windows\System32\user32.dll             — User interface API (REQUIRED)
+    \Windows\System32\advapi32.dll           — Advanced Win32 API (REQUIRED)
+    \Windows\System32\msvcrt.dll             — C runtime library (REQUIRED)
+    \Windows\System32\rpcrt4.dll             — RPC runtime (REQUIRED)
+    \Windows\System32\sechost.dll            — Security host APIs (REQUIRED)
+    \Windows\System32\bcryptprimitives.dll   — Cryptographic primitives (REQUIRED)
+    \Windows\System32\cryptbase.dll          — Base crypto (REQUIRED)
+    \Windows\System32\combase.dll            — COM runtime base (REQUIRED)
+    \Windows\System32\ole32.dll              — OLE/COM (REQUIRED)
+
+  REGISTRY HIVES
+    \Windows\System32\config\SYSTEM          — System registry hive (REQUIRED)
+    \Windows\System32\config\SOFTWARE        — Software registry hive (REQUIRED)
+    \Windows\System32\config\DEFAULT         — Default user hive (REQUIRED)
+    \Windows\System32\config\SAM             — SAM hive
+    \Windows\System32\config\SECURITY        — Security hive
+
+  CRITICAL DRIVERS (boot-critical, loaded by kernel before anything else)
+    \Windows\System32\drivers\volmgr.sys     — Volume manager
+    \Windows\System32\drivers\disk.sys       — Disk driver
+    \Windows\System32\drivers\partmgr.sys    — Partition manager
+    \Windows\System32\drivers\ntfs.sys       — NTFS file system
+    \Windows\System32\drivers\cdfs.sys       — CD/DVD file system
+    \Windows\System32\drivers\acpi.sys       — ACPI (power/hardware enumeration)
+    \Windows\System32\drivers\pci.sys        — PCI bus driver
+    \Windows\System32\drivers\wdf01000.sys   — Windows Driver Framework
+    \Windows\System32\drivers\storport.sys   — Storage port driver
+    \Windows\System32\drivers\storahci.sys   — AHCI storage driver
+    \Windows\System32\drivers\stornvme.sys   — NVMe storage driver (Win10/11)
+
+  WINPE RAMDISK SUPPORT
+    \Windows\System32\drivers\ramdisk.sys    — RAM disk driver (WinPE runs from ramdisk)
+    \Windows\System32\drivers\wimmount.sys   — WIM mount driver
+
+--------------------------------------------------------------------------------
+SECTION 3 — COMPONENT STORE (CBS) — IMPACT ON WinPE
+--------------------------------------------------------------------------------
+
+The Component-Based Servicing (CBS) store in WinPE lives at:
+    \Windows\servicing\
+
+IMPACT ON WinPE:
+  - The CBS store in WinPE is a STRIPPED subset of a full Windows CBS store.
+  - WinPE DOES have a minimal CBS store — it is required for DISM to function
+    inside WinPE (e.g., when running setup or applying images).
+  - Unlike a full Windows installation, WinPE's CBS store does NOT manage
+    Windows Features, servicing stacks, or cumulative updates in the same way.
+  - You SHOULD NOT aggressively remove CBS manifests from WinPE — doing so can
+    break DISM's ability to service the live OS or apply packages.
+
+What to keep:
+    \Windows\servicing\Packages\          — Package manifest .mum and .cat files
+    \Windows\servicing\Version\           — Version tracking files
+    \Windows\WinSxS\                      — Side-by-side store
+    \Windows\WinSxS\Manifests\            — Component manifests (.manifest files)
+
+SAFE TO REDUCE (with caution):
+  - WinSxS catalog/backup entries for components NOT included in your WinPE build
+  - Superseded package manifests (rare in WinPE since it's not serviced like full OS)
+
+DO NOT REMOVE:
+  - Manifests for packages that ARE present in your boot.wim
+  - The CBS kernel components (TrustedInstaller, etc. are minimal/absent in WinPE
+    by default, but the manifest database must remain internally consistent)
+
+PRACTICAL NOTE: In a stripped WinPE (like micro builds), CBS is largely inert.
+The main risk of over-removing is breaking DISM-based operations during setup.
+If your debloater is only producing the ISO's boot environment and Windows Setup
+will run after, keep the CBS store intact in boot.wim.
+
+--------------------------------------------------------------------------------
+SECTION 4 — WinPE OPTIONAL COMPONENTS (OCs) — Required vs Truly Optional
+--------------------------------------------------------------------------------
+
+Base WinPE boots with NONE of these — they are all additive.
+However, for a functional Windows Setup ISO (not just bare WinPE), you NEED:
+
+  REQUIRED for Windows 11 Setup to not fail hardware checks:
+    WinPE-WMI              — Windows Management Instrumentation (base for many things)
+    WinPE-SecureStartup    — Secure Boot/TPM support; REQUIRED for Win11 setup
+                             Dependency: WinPE-WMI must be installed first
+
+  HIGHLY RECOMMENDED for a functional installer:
+    WinPE-NetFX            — .NET Framework 4.5 subset
+                             Dependency: WinPE-WMI must be installed first
+    WinPE-Scripting        — VBScript/JScript engine
+                             Dependency: none
+    WinPE-PowerShell       — PowerShell for WinPE
+                             Dependencies: WinPE-WMI > WinPE-NetFX > WinPE-Scripting
+
+  RECOMMENDED for deployment tools:
+    WinPE-DismCmdlets      — PowerShell DISM cmdlets
+                             Dependencies: WinPE-WMI > WinPE-NetFX > WinPE-Scripting > WinPE-PowerShell
+    WinPE-StorageWMI       — Storage WMI providers
+                             Dependencies: WinPE-WMI > WinPE-NetFX > WinPE-Scripting > WinPE-PowerShell
+    WinPE-EnhancedStorage  — eDrive/enhanced storage support (needed for some BitLocker scenarios)
+
+  NEEDED ONLY FOR SPECIFIC SCENARIOS:
+    WinPE-MDAC             — Database/ODBC (only if your setup uses ADO/SQL queries)
+    WinPE-FMAPI            — File recovery API (only for recovery tools)
+    WinPE-HTA              — HTML Application support (setup wizards that use HTA)
+                             Dependency: WinPE-Scripting must be installed first
+    WinPE-WDS-Tools        — Windows Deployment Services tools
+    WinPE-WiFi-Package     — WiFi support (needed if installing over WiFi)
+    WinPE-PPPoE            — PPPoE networking (rare; broadband scenarios)
+    WinPE-Dot3Svc          — Wired 802.1X authentication
+    WinPE-RNDIS            — USB network adapter (RNDIS) support
+    WinPE-SecureBootCmdlets — PowerShell Secure Boot cmdlets
+                             Dependencies: WinPE-WMI > WinPE-NetFX > WinPE-Scripting > WinPE-PowerShell
+    WinPE-PlatformID       — Platform identification
+                             Dependencies: WinPE-WMI + WinPE-SecureStartup
+    WinPE-GamingPeripherals — Xbox controller support in WinPE (safe to omit)
+    WinPE-Fonts-Legacy     — Legacy fonts for Asian/special scripts (omit if not needed)
+
+  OC INSTALLATION ORDER (dependency chain):
+    1. WinPE-WMI
+    2. WinPE-SecureStartup    (requires WinPE-WMI)
+    3. WinPE-NetFX            (requires WinPE-WMI)
+    4. WinPE-Scripting
+    5. WinPE-PowerShell       (requires WinPE-WMI, WinPE-NetFX, WinPE-Scripting)
+    6. WinPE-DismCmdlets      (requires the above chain)
+    7. WinPE-SecureBootCmdlets (requires the full chain)
+    8. WinPE-StorageWMI       (requires the full chain)
+    9. WinPE-HTA              (requires WinPE-Scripting)
+   10. WinPE-PlatformID       (requires WinPE-WMI + WinPE-SecureStartup)
+
+--------------------------------------------------------------------------------
+SECTION 5 — MINIMUM WinPE FOR WIN11 SETUP (practical summary)
+--------------------------------------------------------------------------------
+
+To have a working Windows 10/11 Setup ISO that passes hardware checks:
+
+  ON MEDIA:
+    bootmgr / bootmgr.efi
+    /boot/BCD
+    /boot/boot.sdi
+    /efi/boot/bootx64.efi
+    /sources/boot.wim
+
+  INSIDE boot.wim (base — always present in ADK WinPE):
+    ntoskrnl.exe, hal.dll, smss.exe, csrss.exe, wininit.exe
+    winpeshl.exe, cmd.exe, wpeutil.exe
+    All critical drivers (acpi, pci, disk, ntfs, storahci, stornvme, ramdisk, wimmount)
+    Registry hives (SYSTEM, SOFTWARE, DEFAULT)
+    Core DLLs (ntdll, kernel32, user32, advapi32, etc.)
+    DISM.exe + supporting libraries (for image application)
+
+  OPTIONAL COMPONENTS TO ADD (minimum for Win11 setup):
+    WinPE-WMI
+    WinPE-SecureStartup     ← mandatory for Win11; skipping causes "hardware not supported"
+
+  OPTIONAL COMPONENTS TO ADD (for full-featured installer):
+    WinPE-NetFX
+    WinPE-Scripting
+    WinPE-PowerShell
+    WinPE-DismCmdlets
+
+--------------------------------------------------------------------------------
+SECTION 6 — WHAT YOU CAN SAFELY STRIP FROM THE ISO (non-WinPE parts)
+--------------------------------------------------------------------------------
+
+These exist in the ISO but are NOT part of WinPE itself. Safe to strip if building
+a minimal install ISO:
+
+  /sources/install.wim or install.esd   — Main OS image; can be rebuilt with fewer editions
+  /sources/lang.ini                      — Safe to minimise to single language
+  /sources/$OEM$                         — OEM customisation folder (safe to remove if unused)
+  /support/                              — Compatibility tools (removable)
+  /autorun.inf                           — Autorun; completely removable
+  Unused language packs in sources/      — Keep only needed locale
+
+  INSIDE install.wim (full OS debloating — separate from WinPE):
+    AppX packages (bloatware)
+    Optional Features not needed
+    Language packs beyond your target locale
+    Drivers for hardware you don't target (with care)
+
+--------------------------------------------------------------------------------
+NOTES FOR DEBLOATER DEVELOPMENT
+--------------------------------------------------------------------------------
+
+1. NEVER strip the boot.wim's \Windows\WinSxS folder to below what the included
+   packages reference — you will break CBS consistency and DISM will error out.
+
+2. When removing components from install.wim, always run:
+     DISM /Image:<mount> /Cleanup-Image /StartComponentCleanup
+   to safely reduce WinSxS size without breaking manifests.
+
+3. Use DISM /Get-Packages to enumerate what's actually in your boot.wim before
+   removing anything — don't assume what's there.
+
+4. boot.wim Index 1 = WinPE (setup launcher), Index 2 = Windows Setup
+   (the full setup process). Both must be present in a standard Windows ISO.
+
+5. For micro builds (like MicroWin / AtlasOS / ReviOS style), the typical
+   approach is to strip install.wim aggressively, NOT boot.wim — the boot
+   environment should remain as close to stock ADK WinPE as possible.
+
+6. Replacing winpeshl.exe or winpeshl.ini can redirect the PE startup to a
+   custom script or tool — useful for custom setup launchers.
+
+================================================================================
+  Sources: Microsoft Learn — WinPE documentation, WinPE OC Reference,
+  Easy2Boot WinPE boot process analysis, ADK deployment guides
+================================================================================

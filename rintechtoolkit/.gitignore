@@ -1,0 +1,40 @@
+# === ISO Customization Toolkit ===
+# Keeps generated artifacts, big binaries, and runtime junk out of git.
+
+# --- Built ISOs and image scratch (can be multiple GB) ---
+*.iso
+*.iso.bak
+*.wim
+*.swm
+*.esd
+exported.wim
+optimized.wim
+
+# --- Logs / error reports ---
+toolkit_log.txt
+ErrorLogs/
+*.log
+PowerShell_transcript*.txt
+
+# --- Runtime / work directories (auto-created, large) ---
+Work/
+ISOBackup/
+Oscdimg/
+
+# --- User drop folder for "Custom files merge" (option 9) ---
+Custom/
+
+# --- Editor / IDE / OS files ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# --- Temp ---
+*.tmp
+*.bak

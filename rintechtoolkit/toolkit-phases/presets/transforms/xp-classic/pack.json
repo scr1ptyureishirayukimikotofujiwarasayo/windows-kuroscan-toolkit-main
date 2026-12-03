@@ -1,0 +1,13 @@
+{
+  "name": "Windows XP Classic",
+  "description": "Classic Windows XP visual style with Luna elements, classic Start menu, and XP-era aesthetics. Place your XP wallpapers, theme files, sounds, cursors, and icons in this folder to complete the pack.",
+  "instructions": [
+    "Place wallpaper as: wallpaper.jpg, img0.jpg, or any .jpg/.png in this folder",
+    "Place lockscreen as: lockscreen.jpg or any image named lock*",
+    "Place .theme file from an XP visual style theme (e.g. Luna.theme)",
+    "Place sounds in sounds/ folder (.wav files for XP sound scheme)",
+    "Place cursors in cursors/ folder (.cur files for XP cursors)",
+    "Place modified DLLs in dlls/ folder (imageres.dll, shell32.dll, explorerframe.dll, etc.)",
+    "Place fonts in fonts/ folder (e.g. Tahoma.ttf for XP-style fonts)"
+  ]
+}

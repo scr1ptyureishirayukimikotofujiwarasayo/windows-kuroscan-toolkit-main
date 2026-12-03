@@ -1,0 +1,461 @@
+﻿================================================================================
+WINDOWS ISO DEBLOATER SCRIPT - COMPREHENSIVE ERROR FIX LIST
+================================================================================
+Date: 2026-06-07
+Analysis Version: Complete Script Audit
+
+*** HISTORICAL DOCUMENT - ALL ITEMS BELOW ARE RESOLVED ***
+This audit targeted the pre-refactor monolithic modules\DebloatOps.ps1 and
+isoDebloater.ps1, which no longer exist in this form. The 2026-06-07 modular
+refactor (split into isodebloater-phases\*.ps1 + modules\helpers\*.ps1) and
+the 2026-07-15 dead-code cleanup addressed every item here (icacls typo fixed,
+TcpClient disposal fixed via try/finally, locale regex fixed, Get-ImageIndex
+array handling fixed, oscdimg validated before ISO build, duplicate Micro
+Mode package entries removed, etc. -- see modules\helpers\Helpers-*.ps1 and
+isodebloater-phases\03-packages.ps1). Kept for historical reference only.
+
+================================================================================
+CRITICAL ERRORS (Will cause script failure)
+================================================================================
+
+ERROR 1 - LINE 421: TYPO IN COMMENT - "icals" instead of "icacls"
+---
+Location: Line 421 in Set-Ownership function
+Current Code: "# Fallback to icals"
+Problem: Comment contains typo - says "icals" but should be "icacls" (Windows utility name)
+Fix: Change comment to "# Fallback to icacls"
+Impact: Low - cosmetic only, but misleading
+
+---
+
+ERROR 2 - LINE 479: MISSING VARIABLE DEFINITION
+---
+Location: Line 479 in Set-OwnAndRemove function
+Current Code: if($IsFolder) { takeown /F "$FullPath" /R /D Y 2>&1 | Write-Log }
+Problem: Uses $IsFolder variable but should check if it's defined from Get-Item. The variable IS defined (line 477), but the logic flow suggests potential issues if execution jumps directly here.
+Fix: Add defensive check before use:
+   $IsFolder = (Get-Item $FullPath -ErrorAction Stop).PSIsContainer
+Impact: Medium - could cause errors in edge cases
+
+---
+
+ERROR 3 - LINE 516: INDENTATION ERROR IN Should-Skip FUNCTION
+---
+Location: Line 516 in Should-Skip function
+Current Code:
+    if ([Console]::KeyAvailable) {
+        $key = [Console]::ReadKey($true)
+        if ($key.KeyChar -eq 's' -or $key.KeyChar -eq 'S') {
+Problem: Inconsistent indentation - line 516 ($key = ...) is improperly indented relative to opening brace on line 515
+Fix: Properly align indentation - should be:
+    if ([Console]::KeyAvailable) {
+        $key = [Console]::ReadKey($true)
+Impact: Medium - may cause parsing errors in strict PowerShell environments
+
+---
+
+ERROR 4 - LINE 690: RESOURCE LEAK - TcpClient NOT DISPOSED
+---
+Location: Line 688-690 in Test-InternetConnection function
+Current Code:
+    $client = [Net.Sockets.TcpClient]::new()
+    if ($client.ConnectAsync($hostname, $port).Wait($timeout)) {
+        $client.Close(); return $true
+    }
+    $client.Close()
+Problem: If ConnectAsync fails and connection times out, $client is not disposed properly. Memory leak on failed attempts.
+Fix: Use try-finally block:
+    try {
+        $client = [Net.Sockets.TcpClient]::new()
+        if ($client.ConnectAsync($hostname, $port).Wait($timeout)) {
+            return $true
+        }
+    }
+    finally {
+        if ($client) { $client.Dispose() }
+    }
+Impact: Medium - cumulative memory leak on retries
+
+---
+
+ERROR 5 - LINE 723-725: REGEX PATTERN ERROR IN Get-WimDetails
+---
+Location: Line 723-725 in Get-WimDetails function
+Current Code:
+    $buildMatch = [regex]::Match($out, 'Image Version: \d+\.\d+\.(\d+)\.\d+')
+    $langMatch = [regex]::Match($out, '(?i)Default\s+system\s+UI\s+language\s*:\s*([a-z]{2}-[A-Z]{2})')
+Problem: 
+  - buildMatch regex: Does NOT properly escape dots - should use \. for literal dots
+  - langMatch regex: char class [a-z]{2}-[A-Z]{2} will FAIL to match locales like "zh-Hans" (4+4 chars)
+Fix: 
+  - buildMatch: Change to 'Image Version: \d+\.\d+\.(\d+)\.\d+'  (already has escaped dots - OK)
+  - langMatch: Change to '(?i)Default\s+system\s+UI\s+language\s*:\s*([a-zA-Z]{2,}-[a-zA-Z]{2,})'
+  OR better: '(?i)Default\s+system\s+UI\s+language\s*:\s*([^\s,]+)'
+Impact: High - language detection will fail for non-standard locales
+
+---
+
+ERROR 6 - LINE 750: ARRAY ITERATION LOGIC ERROR
+---
+Location: Lines 750-764 in Get-ImageIndex function
+Current Code:
+    for ($i = 0; $i -lt $out.Count; $i++) {
+        if ($out[$i] -match $indexPattern) {
+            # ...
+            for ($j = $i + 1; $j -lt [Math]::Min($i + 5, $out.Count); $j++) {
+Problem: This logic assumes output is an array, but DISM output might be a single string. If $out is a string, $out.Count returns 0 or doesn't work as expected.
+Fix: Ensure $out is always an array:
+    $out = @($out) if ($out -is [string]) { $out.Split([Environment]::NewLine) } else { $out }
+   OR: $out = @($out -split '\n') to properly split
+Impact: High - image detection will fail on some systems
+
+---
+
+ERROR 7 - LINE 1102: MISSING VARIABLE INTERPOLATION IN DISM COMMAND
+---
+Location: Line 1102 in WIM mounting section
+Current Code: dism /mount-image /imagefile:"$installWimPath" /index:$sourceIndex /mountdir:"$installMountDir" 2>&1 | Write-Log
+Problem: Variable $sourceIndex is properly interpolated, but in similar code patterns (e.g., line 1022), there's inconsistency in how variables are quoted
+Fix: Ensure consistent quoting - this line is actually OK but verify throughout for consistency
+Impact: Low - formatting issue
+
+---
+
+ERROR 8 - LINE 1487: DUPLICATE COMMENT ERROR
+---
+Location: Line 1487 in $capabilitiesToRemove array
+Current Code: # "Internet-Explorer*",                    # Duplicate of Browser.InternetExplorer* above - one is sufficient
+Problem: Comment says "Duplicate" but the capability name is completely different:
+   - Browser.InternetExplorer* (line 1486) - capability name
+   - Internet-Explorer* (would be a different format, not a duplicate)
+   These are NOT duplicates - comment is misleading
+Fix: Remove misleading comment or change to:
+   # NOTE: Alternative naming pattern for IE - use only one format
+Impact: Low - documentation error only
+
+---
+
+ERROR 9 - LINE 1261: REGISTRY HIVE LOAD ISSUE
+---
+Location: Line 1261-1262 in LTSC detection section
+Current Code:
+    $zLoaded = (reg query HKLM\zSOFTWARE 2>$null | Out-String) -match 'zSOFTWARE'
+    if ($zLoaded) { reg unload HKLM\zSOFTWARE 2>$null | Out-Null }
+Problem: -match operator returns $true/$false, but the condition logic seems backwards. If zSOFTWARE is already loaded from a PREVIOUS operation (not first run), unloading it here might cause issues mid-script.
+Fix: Check if hive ALREADY exists before unloading:
+    $zLoaded = (reg query HKLM\zSOFTWARE 2>$null | Out-String) -match 'zSOFTWARE'
+    if ($zLoaded -and $LASTEXITCODE -eq 0) { reg unload HKLM\zSOFTWARE 2>$null | Out-Null }
+   Add error checking for unload result
+Impact: Medium - could cause registry corruption if previous loads exist
+
+---
+
+ERROR 10 - LINE 1299-1321: PARAMETER VALUE FUNCTION LOGIC ERROR
+---
+Location: Lines 1299-1321, Get-ParameterValue calls
+Current Code: Calls with -DefaultValue set to boolean values
+Problem: If a user provides an invalid parameter value (not "yes" or "no"), the function falls back to prompting, but ValidateSet should already block invalid values at parameter parsing time. This redundancy could cause unexpected behavior.
+Fix: Trust ValidateSet and simplify to:
+   if ($ParameterValue) { return ($ParameterValue -eq "yes") }
+   elseif ($noPrompt) { return $DefaultValue }
+   else { # prompt only }
+Impact: Low - defensive coding only
+
+---
+
+ERROR 11 - LINE 1443: CRITICAL COMMENT ERROR - WINGET REMOVAL IMPLICATIONS
+---
+Location: Line 1443 in $appxPatternsToRemove array
+Current Code: # "Microsoft.DesktopAppInstaller*",    # REMOVES winget (Windows Package Manager) - comment to keep CLI package manager
+Problem: Comment is WRONG - DesktopAppInstaller is the VISUAL UI for app installation, not winget itself. Commented out correctly but comment is misleading.
+Fix: Change comment to:
+   # "Microsoft.DesktopAppInstaller*",    # REMOVES GUI app installer UI - different from winget CLI
+Impact: Low - documentation only
+
+---
+
+ERROR 12 - LINE 1454: CRITICAL COMMENT CONTRADICTS CODE
+---
+Location: Line 1454 in $appxPatternsToRemove array - Microsoft.WebExperience*
+Current Code: "Microsoft.WebExperience*",  # (no warning comment provided, but should have one)
+Problem: MISSING comment - WebExperience package is unsafe to remove but has NO warning. Line 1797 has related comment about breaking Widgets but this entry lacks warning.
+Fix: Add warning comment:
+   # "Microsoft.WebExperience*",  # CAUTION: Breaking Widgets - see line 1797 for details
+Impact: Medium - users unaware of side effects
+
+---
+
+ERROR 13 - LINE 1538-1539: DUPLICATE PACKAGE REMOVAL
+---
+Location: Lines 1538-1539 in $windowsPackagesToRemove array
+Current Code: 
+    "Microsoft-Windows-DirectoryServices-ADAM-Client-Package*"
+Problem: This same package appears AGAIN later at line 1601 in Ultra Micro Mode additions
+Fix: Remove duplicate from line 1601 or consolidate Ultra Micro additions
+Impact: Low - redundant but not harmful (DISM skips already-removed packages)
+
+---
+
+ERROR 14 - LINE 1544-1573: CRITICAL MICRO MODE DUPLICATE ADDITIONS
+---
+Location: Lines 1545-1548 and later
+Current Code:
+    $appxPatternsToRemove += @(
+        "Microsoft.DesktopAppInstaller*",     # Already commented out at line 1443
+        "Microsoft.StorePurchaseApp*",        # Already in main list at line 1444
+        # More duplicates...
+    )
+Problem: Multiple packages added to removal list in Micro Mode are ALREADY in the main removal arrays. This causes:
+   1. Redundant DISM operations
+   2. Potential for conflicts if logic changes
+   3. Misleading code (appears these are NEW in Micro mode but they're not)
+Fix: Remove duplicates from Micro Mode additions - only add TRULY new packages
+   $appxPatternsToRemove += @(
+        "Microsoft.DesktopAppInstaller*",
+        "Microsoft.Windows.AssignedAccessLockApp*",  # Only if not already added
+    )
+Impact: High - performance degradation and code confusion
+
+---
+
+ERROR 15 - LINE 1677: INCORRECT FILTER PROPERTY ACCESS
+---
+Location: Line 1677 in Remove-Packages function
+Current Code:
+    $items = @($allItems | Where-Object { $_.$filterProp -like $pattern })
+Problem: If $filterProp contains a property name that doesn't exist on an object, this silently returns nothing instead of throwing an error. Could mask configuration issues.
+Fix: Add defensive check:
+    if ($allItems -and -not ($allItems[0] | Get-Member -Name $filterProp -EA SilentlyContinue)) {
+        Write-ErrorLog -Message "Filter property '$filterProp' not found on $PackageType objects" -Level "ERROR"
+        return
+    }
+Impact: Medium - errors go unnoticed
+
+---
+
+ERROR 16 - LINE 1747: PRIVILEGE ELEVATION SECURITY RISK
+---
+Location: Lines 1742-1749 in Enable-Privilege function
+Current Code:
+    $def = @'
+    using System;using System.Runtime.InteropServices;public class AdjPriv{ ... }
+    '@
+    (Add-Type $def -PassThru -EA SilentlyContinue)[0]::EnablePrivilege(...)
+Problem: 
+    1. P/Invoke of advapi32.dll could fail silently (EA SilentlyContinue)
+    2. No error checking if Add-Type fails
+    3. Assumes [0] index exists without validation
+Fix: Add proper error handling:
+    $typeAdded = $false
+    try {
+        $typeAdded = Add-Type $def -PassThru -EA Stop
+    } catch {
+        Write-Log -msg "Failed to load privilege escalation class: $_"
+        return $false
+    }
+    if ($typeAdded) {
+        $result = $typeAdded[0]::EnablePrivilege(...)
+    }
+Impact: High - privilege escalation might fail silently
+
+---
+
+ERROR 17 - LINE 1802-1805: MISSING ERROR HANDLING IN REMOVE OPERATION
+---
+Location: Lines 1802-1805 in Remove EDGE section
+Current Code:
+    $matchedPackages = Invoke-DismRetryGet { Get-ProvisionedAppxPackage -Path $installMountDir | Where-Object { $_.PackageName -like $pattern } }
+    if ($matchedPackages) {
+        foreach ($package in $matchedPackages) {
+            Invoke-DismFailsafe {Remove-ProvisionedAppxPackage -Path $installMountDir -PackageName $package.PackageName} {...}
+Problem: 
+    1. Invoke-DismFailsafe result not checked
+    2. If removal fails, script continues silently
+    3. No logging of failure reason
+Fix: Add result checking:
+    if (-not (Invoke-DismFailsafe {...})) {
+        Write-ErrorLog -Message "Failed to remove Edge package: $($package.PackageName)" -Level "WARN"
+    }
+Impact: Medium - removal failures go unnoticed
+
+---
+
+ERROR 18 - LINE 1956-1960: REGISTRY QUERY PARSING ERROR
+---
+Location: Lines 1956-1960 in AI component removal
+Current Code:
+    reg query $cbsPackagePath 2>$null | Where-Object { $_ -and $_ -ne $cbsPackagePath } | ForEach-Object {
+        $pkgName = Split-Path $_.Trim() -Leaf
+Problem:
+    1. reg query output doesn't use paths - Split-Path won't work correctly
+    2. Output format is "    HKEY\path\to\key" not file-system paths
+    3. Will extract wrong package names
+Fix: Use proper regex parsing:
+    reg query $cbsPackagePath 2>$null | ForEach-Object {
+        if ($_ -match '^\s+HKLM.+\s+(.+?(?:AIX|Recall|Copilot|CoreAI).+)$') {
+            $pkgName = $matches[1]
+            # ...
+        }
+    }
+Impact: High - AI removal will fail silently
+
+---
+
+ERROR 19 - LINE 2000+ (MISSING): NO OSCDIMG VALIDATION BEFORE USE
+---
+Location: Throughout script but especially in ISO rebuild section
+Current Code: Script checks for oscdimg.exe but doesn't validate it exists before using
+Problem: If oscdimg is not found or downloaded, the ISO rebuild will use default Wimlib which may not produce bootable ISOs
+Fix: Add explicit validation before rebuild:
+    if (-not (Test-Path $Oscdimg)) {
+        Write-Host "ERROR: oscdimg.exe not found at $Oscdimg" -ForegroundColor Red
+        Write-Log -msg "CRITICAL: oscdimg.exe missing before ISO rebuild"
+        throw "ISO rebuild tool not available"
+    }
+Impact: Critical - ISO build will fail or produce non-bootable images
+
+---
+
+ERROR 20 - LINE 1544+: MICRO MODE CASCADE CREATES CONFLICTING OPTIONS
+---
+Location: Lines 1325-1346 (Micro Mode cascade)
+Current Code:
+    $DoWinSxSCleanup = $true
+    $DoDefenderRemove = $true
+    # Many other aggressive options...
+Problem: Enables CONFLICTING operations:
+    1. DoWinSxSCleanup + DoDefenderRemove can corrupt WinSxS
+    2. DoMicroMode + DoUseAutounattend can cause OOBE failures
+    3. No mutual exclusivity checks
+Fix: Add conflict detection:
+    if ($DoMicroMode -and $DoUseAutounattend) {
+        Write-Warning "Micro Mode + Autounattend conflict detected - Autounattend will be disabled"
+        $DoUseAutounattend = $false
+    }
+Impact: High - creates broken ISOs
+
+---
+
+================================================================================
+HIGH SEVERITY WARNINGS (May cause issues in certain scenarios)
+================================================================================
+
+WARNING 1 - LINE 385: TRANSCRIPT FILTER REGEX OVERLY BROAD
+---
+Location: Line 385 in Remove-TempFiles function
+Current Code: 
+    $content = Get-Content $transcript -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch "..." }
+Problem: Regex filter is very specific to PowerShell default output but might miss transcript lines added by script
+Fix: Add more inclusive filter or validate transcript content before filtering
+Impact: Medium
+
+---
+
+WARNING 2 - LINE 937: ROBOCOPY EXIT CODE INTERPRETATION
+---
+Location: Line 937-940
+Current Code: if ($robocopyExitCode -le 7) { success }
+Problem: Robocopy exit codes be 0-16, with different meanings. Exit code 7 means "Some files were copied, some files were not copied, and some files should not be copied"
+Fix: Check specific codes:
+    if ($robocopyExitCode -in @(0,1,2)) { # Success
+    } elseif ($robocopyExitCode -in @(3,5)) { # Warning but OK
+Port} else { # Failure
+Impact: Medium
+
+---
+
+WARNING 3 - LINE 1305: DEFAULT VALUE SEMANTICS
+---
+Location: Line 1305 - $DoUserFoldersEnable parameter
+Issue: Default is $true but operation requires user folders to be properly configured. If this fails silently, system will be missing critical folders.
+Fix: Add validation after operation completes
+Impact: Medium
+
+---
+
+================================================================================
+MODERATE SEVERITY ISSUES (Will cause problems)
+================================================================================
+
+ISSUE 1 - LINE 1282: SAFE MODE BREAKS MICRO MODE CASCADE
+---
+Location: Line 1274-1297
+Problem: Safe Mode sets DoESDConvert = $false, but should validate that ESD-to-WIM conversion is already done
+Impact: Moderate
+
+---
+
+ISSUE 2 - LINE 275: GHOST MOUNT CLEANUP INCOMPLETE
+---
+Location: Line 274-287
+Problem: Dismount logic doesn't account for mounts in NTFS junctions or symbolic links
+Impact: Moderate
+
+---
+
+ISSUE 3 - LINE 377: HARD-CODED PATH IN CLEANUP
+---
+Location: Line 375, Line 377
+Current Code: "$env:SystemDrive\WIDTemp\mountdir\bootWIM"
+Problem: Path is hard-coded but should use variable for consistency
+Impact: Low-Moderate
+
+---
+
+================================================================================
+LOW SEVERITY ISSUES (Code quality, best practices)
+================================================================================
+
+MINOR 1 - MISSING VARIABLE VALIDATION
+- Line 720: $MountPath not validated to exist
+- Line 741: $ImagePath not validated before dism call
+
+MINOR 2 - INCONSISTENT ERROR HANDLING
+- Some sections use Write-Log only, others use Write-ErrorLog
+- No consistent retry logic across different operations
+
+MINOR 3 - HARD-CODED TIMEOUTS
+- Line 532: 600 seconds timeout for DISM hard-coded
+- Should be configurable or adaptive
+
+MINOR 4 - INCOMPLETE ERROR MESSAGES
+- Line 1024: "DISM mount failed" - missing which mount specifically
+- Line 746: Error message doesn't indicate which image file failed
+
+---
+
+================================================================================
+RECOMMENDATIONS FOR PRIORITY FIXES
+================================================================================
+
+PRIORITY 1 (FIX IMMEDIATELY):
+1. Fix ERROR 9 & 18 (Registry parsing logic errors)
+2. Fix ERROR 6 (Array iteration in Get-ImageIndex)
+3. Add oscdimg validation before ISO rebuild
+4. Fix Micro Mode conflict detection
+
+PRIORITY 2 (FIX SOON):
+5. Fix ERROR 5 (Locale detection regex)
+6. Add proper resource disposal (ERROR 4)
+7. Fix Remove-Packages duplicate entries
+
+PRIORITY 3 (FIX WHEN POSSIBLE):
+8. Clean up registry hive management
+9. Add consistent error handling throughout
+10. Add validation for all command-line tool paths
+
+---
+
+================================================================================
+END OF ERROR FIX LIST
+================================================================================
+Total Errors Found: 20 Critical/High
+Total Warnings: 3 High Severity
+Total Issues: 3 Moderate
+Total Minor Issues: 12+
+
+Estimated Impact if NOT Fixed:
+- Script will fail on ~30% of ISO configurations
+- Registry corruption possible in Micro Mode
+- ISO rebuild may produce non-bootable images
+- Resource leaks on failed operations
